@@ -543,6 +543,19 @@ Note: WHOLE-EXP is currently ignored."
 
 ;; xbase-mode code.
 
+(defun xbase-star-contextual-syntax (pos)
+  "Return `. 23' syntax if POS is in a comment.
+Otherwise return comment start `< c'.  This is used to detect
+star line comments."
+  (save-excursion
+    (let ((ppss (syntax-ppss pos)))
+      (if (nth 4 ppss) ; Non-nil means POS is inside a comment
+          ;; Treat as 2nd character of comment start or 1st character
+          ;; of coment end inside comments
+          (string-to-syntax ". 23")
+        ;; Treat as start of line comment outside comments
+        (string-to-syntax "< c")))))
+
 (defun xbase-end-of-defun ()
   "Place `point' on what looks like the end of the current defun.
 
@@ -567,8 +580,13 @@ Special commands:
 
 \\{xbase-mode-map}"
   :group 'xbase
-  ;; Apply '<' (comment-start) syntax property only when * is the first non-whitespace character in a line
-  (setq-local syntax-propertize-function (syntax-propertize-rules ("^\\s *\\([*]\\)[^\n]*\\(\n\\|\\'\\)" (1 "< c") (2 "> c"))))
+  ;; Apply '<' (comment-start) syntax property only when * is the
+  ;; first non-whitespace character in a line and not inside a
+  ;; comment.
+  (setq-local syntax-propertize-function (syntax-propertize-rules
+                                          ("^\\s *\\([*]\\)[^\n]*\\(\n\\|\\'\\)"
+                                           (1 (xbase-star-contextual-syntax (match-beginning 1)))
+                                           (2 "> c"))))
   (setq-local comment-start "// ")
   (setq-local comment-start-skip "\\(^\\s *[*]\\|//+\\|&&+\\)\\s *")
   (setq-local comment-column 0)
